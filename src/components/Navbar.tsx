@@ -156,6 +156,20 @@ export default function Navbar() {
                     </Link>
                    </motion.div>
                 ))}
+                <motion.div
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  whileTap={{ scale: 0.95, x: 10 }}
+                  transition={{ delay: 0.6 }}
+                >
+                  <Link
+                    to="/admin/login"
+                    onClick={closeMobileMenu}
+                    className="text-xs font-mono uppercase tracking-[0.4em] text-white/30 hover:text-blue-accent transition-all mt-4 block"
+                  >
+                    Internal // Admin
+                  </Link>
+                </motion.div>
               </div>
 
               <div className="pt-12 border-t border-white/10 mt-auto">

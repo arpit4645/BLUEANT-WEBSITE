@@ -1,6 +1,7 @@
 import Magnetic from './Magnetic';
 import Logo from './Logo';
 import { useSite } from '../lib/siteContext';
+import { Link } from 'react-router-dom';
 
 export default function Footer() {
   const { settings } = useSite();
@@ -32,6 +33,9 @@ export default function Footer() {
                   <a href={`#${link.toLowerCase()}`} className="text-sm font-bold text-white/80 hover:text-blue-accent transition-colors uppercase">{link}</a>
                 </li>
               ))}
+              <li>
+                <Link to="/admin/login" className="text-[10px] font-mono uppercase tracking-widest text-white/30 hover:text-blue-accent transition-colors">Admin Login</Link>
+              </li>
             </ul>
           </div>
 

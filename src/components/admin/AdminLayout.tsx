@@ -12,6 +12,7 @@ import { cn } from '../../lib/utils';
 export default function AdminLayout() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,38 +27,48 @@ export default function AdminLayout() {
     }, 8000);
 
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
-      console.log('AdminLayout: Auth state transitioned. User:', u?.email);
+      console.log('AdminLayout: Auth state change detected.', u ? `User: ${u.email}` : 'No user');
       try {
         if (u) {
-          const isOwner = u.email === 'arpitjadav765@gmail.com';
+          // Normalize email comparison
+          const userEmail = u.email?.toLowerCase();
+          const ownerEmails = ['arpitjadav765@gmail.com', 'blueant2026@gmail.com'].map(e => e.toLowerCase());
+          const isOwner = ownerEmails.includes(userEmail || '');
           
+          console.log('AdminLayout: Identity Check - Email:', userEmail, 'isOwner:', isOwner);
+
           try {
             const userDoc = await getDoc(doc(db, 'users', u.uid));
             if (userDoc.exists()) {
+              console.log('AdminLayout: Profile found in Firestore.');
               setUser({ ...u, ...userDoc.data() });
             } else if (isOwner) {
-              console.log('AdminLayout: Owner detected without profile doc. Using bootstrap profile.');
-              setUser({ ...u, role: 'Super Admin', name: 'System Owner' });
+              console.log('AdminLayout: Primary Owner detected. Bootstrapping profile.');
+              setUser({ ...u, role: 'Super Admin', name: userEmail === 'arpitjadav765@gmail.com' ? 'Arpit Jadav' : 'Admin' });
             } else {
-              console.warn('AdminLayout: Non-owner user without profile doc.');
-              navigate('/admin/login');
-              return;
+              console.warn('AdminLayout: Authenticated user is not an authorized administrator.');
+              setError('UNAUTHORIZED_ACCESS');
+              // Don't navigate immediately, let them see an error or handle it
+              // Actually, redirecting to login is standard, but maybe they're logged in with the wrong account
+              signOut(auth);
             }
-          } catch (docError) {
-            console.error('AdminLayout: Error fetching user doc:', docError);
+          } catch (docError: any) {
+            console.error('AdminLayout: Firestore Profile Fetch Error:', docError);
             if (isOwner) {
-              console.log('AdminLayout: Owner recovery mode active.');
-              setUser({ ...u, role: 'Super Admin', name: 'System Owner' });
+              console.log('AdminLayout: Owner recovery path.');
+              setUser({ ...u, role: 'Super Admin', name: 'Arpit Jadav' });
             } else {
-              throw docError;
+              setError('PERMISSION_DENIED');
             }
           }
         } else {
-          console.log('AdminLayout: No user authenticated. Redirecting...');
-          navigate('/admin/login');
+          console.log('AdminLayout: Session absent. Redirecting to terminal...');
+          if (location.pathname !== '/admin/login') {
+            navigate('/admin/login');
+          }
         }
       } catch (error) {
-        console.error('AdminLayout Catch:', error);
+        console.error('AdminLayout Critical Failure:', error);
         navigate('/admin/login');
       } finally {
         clearTimeout(timeout);
@@ -69,6 +80,33 @@ export default function AdminLayout() {
       clearTimeout(timeout);
     };
   }, [navigate]);
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-navy flex flex-col items-center justify-center p-8 text-center">
+        <div className="w-20 h-20 bg-red-500/10 rounded-3xl flex items-center justify-center mb-8 border border-red-500/20">
+          <Lock className="text-red-500" size={32} />
+        </div>
+        <h2 className="text-3xl font-black text-white uppercase tracking-tighter mb-4 italic">Access Denied.</h2>
+        <p className="text-white/40 font-mono text-[10px] uppercase tracking-[0.3em] mb-12 max-w-sm">
+          {error === 'UNAUTHORIZED_ACCESS' 
+            ? "Your credentials do not match our secure administrator records. Access to BlueAnt OS is restricted."
+            : "A protocol error occurred while synchronizing your identity. Please contact systems support."}
+        </p>
+        <button 
+          onClick={() => {
+            signOut(auth).then(() => {
+              setError(null);
+              navigate('/admin/login');
+            });
+          }}
+          className="bg-white text-navy font-black uppercase tracking-widest px-8 py-4 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-2xl"
+        >
+          Return to Terminal
+        </button>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
